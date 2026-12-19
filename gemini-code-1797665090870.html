@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>讓AI解決我的生活大小事_高士弘LINE貼圖裁切器</title>
+  <!-- 引入 JSZip 用於打包下載 ZIP 檔 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --primary-color: #06C755; /* LINE 綠 */
+      --primary-hover: #05a847;
+      --bg-color: #f4f6f8;
+      --panel-bg: #ffffff;
+      --text-color: #333333;
+      --border-color: #e0e0e0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background-color: #1e293b;
+      color: #ffffff;
+      text-align: center;
+      padding: 20px;
+      font-size: 1.5rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    .container {
+      display: flex;
+      flex: 1;
+      max-width: 1400px;
+      width: 100%;
+      margin: 24px auto;
+      padding: 0 20px;
+      gap: 24px;
+    }
+
+    /* 左側控制面板 */
+    .left-panel {
+      width: 340px;
+      flex-shrink: 0;
+      background-color: var(--panel-bg);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      height: fit-content;
+    }
+
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: bold;
+      margin-bottom: 10px;
+      color: #1e293b;
+      border-left: 4px solid var(--primary-color);
+      padding-left: 10px;
+    }
+
+    /* 上傳按鈕樣式 */
+    .file-upload-wrapper {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 1rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-upload {
+      background-color: #2563eb;
+      color: white;
+    }
+    .btn-upload:hover {
+      background-color: #1d4ed8;
+    }
+
+    .btn-zip {
+      background-color: var(--primary-color);
+      color: white;
+    }
+    .btn-zip:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-download-all {
+      background-color: #f97316;
+      color: white;
+    }
+    .btn-download-all:hover:not(:disabled) {
+      background-color: #ea580c;
+    }
+
+    .btn:disabled {
+      background-color: #cbd5e1;
+      cursor: not-allowed;
+      color: #64748b;
+    }
+
+    /* 切割選項 */
+    .grid-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .radio-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border: 2px solid var(--border-color);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .radio-card:hover {
+      border-color: var(--primary-color);
+      background-color: #f0fdf4;
+    }
+
+    .radio-card input[type="radio"] {
+      accent-color: var(--primary-color);
+      width: 18px;
+      height: 18px;
+    }
+
+    /* 去背容差微調 */
+    .tolerance-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.9rem;
+      color: #475569;
+    }
+
+    .tolerance-group input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary-color);
+    }
+
+    .download-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hint-text {
+      font-size: 0.85rem;
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    /* 右側預覽區 */
+    .right-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .preview-card {
+      background-color: var(--panel-bg);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    .original-preview-box {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 220px;
+      background-color: #f8fafc;
+      border: 2px dashed #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      padding: 12px;
+    }
+
+    .original-preview-box img {
+      max-width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+    }
+
+    .empty-msg {
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    /* 透明棋盤格背景，方便檢視去背效果 */
+    .checkerboard {
+      background-image: 
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%), 
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%), 
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+      background-color: #ffffff;
+    }
+
+    /* 切割網格顯示 */
+    .sliced-grid {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .sliced-item {
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sliced-item img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+
+    .sliced-label {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #475569;
+    }
+
+    /* 響應式調整 */
+    @media (max-width: 900px) {
+      .container {
+        flex-direction: column;
+      }
+      .left-panel {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    讓AI解決我的生活大小事_高士弘LINE貼圖裁切器
+  </header>
+
+  <div class="container">
+    <!-- 左側畫面 -->
+    <aside class="left-panel">
+      <div>
+        <div class="section-title">1. 上傳圖片</div>
+        <div class="file-upload-wrapper">
+          <label for="imageInput" class="btn btn-upload">選擇圖片檔案</label>
+          <input type="file" id="imageInput" accept="image/*">
+          <div id="fileName" class="hint-text">尚未選擇圖片</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">2. 切割張數（平均切割）</div>
+        <div class="grid-options">
+          <label class="radio-card">
+            <input type="radio" name="gridCount" value="4" checked>
+            <span><strong>4 格</strong>（欄 2 格 × 列 2 格）</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="gridCount" value="9">
+            <span><strong>9 格</strong>（欄 3 格 × 列 3 格）</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="gridCount" value="16">
+            <span><strong>16 格</strong>（欄 4 格 × 列 4 格）</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">3. 綠幕去背微調 (#00FF00)</div>
+        <div class="tolerance-group">
+          <label for="toleranceSlider">
+            相近色容差值：<strong id="toleranceValue">95</strong>
+          </label>
+          <input type="range" id="toleranceSlider" min="30" max="180" value="95">
+          <div class="hint-text">已自動去除 #00FF00 及其相近綠色；若邊緣仍有綠邊可稍微調高數值。</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">4. 下載檔案</div>
+        <div class="download-actions">
+          <button id="downloadZipBtn" class="btn btn-zip" disabled>下載 ZIP 壓縮檔</button>
+          <div class="hint-text">
+            ZIP 內容包含：<br>
+            • 切割後每張圖片 (320×320 px)<br>
+            • 第 1 張產生 <strong>main.png</strong> (240×240 px)<br>
+            • 第 1 張產生 <strong>tab.png</strong> (96×74 px)
+          </div>
+
+          <button id="downloadAllBtn" class="btn btn-download-all" disabled>下載所有圖片（非ZIP）</button>
+          <div class="hint-text">
+            逐張下載切割後的 PNG 圖片 (每張 320×320 px)。
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右側畫面 -->
+    <main class="right-panel">
+      <div class="preview-card">
+        <div class="section-title">瀏覽上傳的圖片</div>
+        <div id="originalPreview" class="original-preview-box">
+          <span class="empty-msg">請從左側上傳圖片</span>
+        </div>
+      </div>
+
+      <div class="preview-card">
+        <div class="section-title">切割後的圖片（已自動去除 #00FF00 及相近背景色）</div>
+        <div id="slicedPreview" class="sliced-grid">
+          <span class="empty-msg">上傳圖片後將自動顯示切割與去背結果</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const imageInput = document.getElementById('imageInput');
+    const fileNameEl = document.getElementById('fileName');
+    const originalPreview = document.getElementById('originalPreview');
+    const slicedPreview = document.getElementById('slicedPreview');
+    const toleranceSlider = document.getElementById('toleranceSlider');
+    const toleranceValue = document.getElementById('toleranceValue');
+    const downloadZipBtn = document.getElementById('downloadZipBtn');
+    const downloadAllBtn = document.getElementById('downloadAllBtn');
+    const gridRadios = document.querySelectorAll('input[name="gridCount"]');
+
+    let uploadedImage = null;
+    // 儲存切割去背後的 Canvas (尺寸 320x320)
+    let slicedCanvases = [];
+
+    // 監聽圖片上傳
+    imageInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      fileNameEl.textContent = `已選擇：${file.name}`;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedImage = img;
+          // 顯示原圖
+          originalPreview.innerHTML = '';
+          const previewImg = document.createElement('img');
+          previewImg.src = event.target.result;
+          originalPreview.appendChild(previewImg);
+
+          // 執行切割與去背
+          processImage();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // 監聽切割格數切換
+    gridRadios.forEach(radio => {
+      radio.addEventListener('change', () => {
+        if (uploadedImage) processImage();
+      });
+    });
+
+    // 監聽去背容差滑桿
+    toleranceSlider.addEventListener('input', (e) => {
+      toleranceValue.textContent = e.target.value;
+    });
+    toleranceSlider.addEventListener('change', () => {
+      if (uploadedImage) processImage();
+    });
+
+    // 去除 #00FF00 與相近顏色
+    function removeGreenBackground(ctx, width, height, tolerance) {
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const data = imageData.data;
+
+      // 目標背景色 #00FF00 (R:0, G:255, B:0)
+      const targetR = 0;
+      const targetG = 255;
+      const targetB = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        // 計算歐幾里得色彩距離
+        const dr = r - targetR;
+        const dg = g - targetG;
+        const db = b - targetB;
+        const distance = Math.sqrt(dr * dr + dg * dg + db * db);
+
+        // 判斷是否為 #00FF00 或相近綠色（同時加入綠色通道主導判斷避免誤刪淺灰/白）
+        const isGreenDominant = (g > r + 25 && g > b + 25);
+
+        if (distance <= tolerance || (isGreenDominant && distance <= tolerance * 1.65)) {
+          // 完全透明
+          data[i + 3] = 0;
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    // 將 Canvas 等比例置中縮放至目標尺寸 (不變形)
+    function resizeCanvasFit(sourceCanvas, targetW, targetH) {
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = targetW;
+      outCanvas.height = targetH;
+      const outCtx = outCanvas.getContext('2d');
+
+      const srcRatio = sourceCanvas.width / sourceCanvas.height;
+      const targetRatio = targetW / targetH;
+
+      let drawW, drawH, offsetX, offsetY;
+      if (srcRatio > targetRatio) {
+        drawW = targetW;
+        drawH = targetW / srcRatio;
+        offsetX = 0;
+        offsetY = (targetH - drawH) / 2;
+      } else {
+        drawH = targetH;
+        drawW = targetH * srcRatio;
+        offsetX = (targetW - drawW) / 2;
+        offsetY = 0;
+      }
+
+      outCtx.drawImage(sourceCanvas, offsetX, offsetY, drawW, drawH);
+      return outCanvas;
+    }
+
+    // 主處理流程：切割 + 去背 + 輸出 320x320
+    function processImage() {
+      if (!uploadedImage) return;
+
+      const totalCount = parseInt(document.querySelector('input[name="gridCount"]:checked').value, 10);
+      const gridSize = Math.sqrt(totalCount); // 2, 3, or 4
+      const tolerance = parseInt(toleranceSlider.value, 10);
+
+      const cellW = uploadedImage.width / gridSize;
+      const cellH = uploadedImage.height / gridSize;
+
+      slicedCanvases = [];
+      slicedPreview.innerHTML = '';
+      slicedPreview.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+
+      let index = 1;
+      for (let row = 0; row < gridSize; row++) {
+        for (let col = 0; col < gridSize; col++) {
+          // 1. 先將單格原尺寸繪製到暫存 Canvas
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = Math.round(cellW);
+          tempCanvas.height = Math.round(cellH);
+          const tempCtx = tempCanvas.getContext('2d');
+
+          tempCtx.drawImage(
+            uploadedImage,
+            col * cellW, row * cellH, cellW, cellH,
+            0, 0, tempCanvas.width, tempCanvas.height
+          );
+
+          // 2. 執行 #00FF00 與相近色去背
+          removeGreenBackground(tempCtx, tempCanvas.width, tempCanvas.height, tolerance);
+
+          // 3. 縮放為 320x320 像素
+          const finalCanvas = resizeCanvasFit(tempCanvas, 320, 320);
+          slicedCanvases.push(finalCanvas);
+
+          // 4. 在右側畫面顯示預覽
+          const itemDiv = document.createElement('div');
+          itemDiv.className = 'sliced-item checkerboard';
+
+          const previewImg = document.createElement('img');
+          previewImg.src = finalCanvas.toDataURL('image/png');
+
+          const label = document.createElement('span');
+          label.className = 'sliced-label';
+          label.textContent = String(index).padStart(2, '0') + '.png (320×320)';
+
+          itemDiv.appendChild(previewImg);
+          itemDiv.appendChild(label);
+          slicedPreview.appendChild(itemDiv);
+
+          index++;
+        }
+      }
+
+      // 啟用下載按鈕
+      downloadZipBtn.disabled = false;
+      downloadAllBtn.disabled = false;
+    }
+
+    // 工具：Canvas 轉 Blob
+    function canvasToBlob(canvas) {
+      return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    }
+
+    // 下載 ZIP 壓縮檔（含 320x320 貼圖、main.png 240x240、tab.png 96x74）
+    downloadZipBtn.addEventListener('click', async () => {
+      if (slicedCanvases.length === 0) return;
+
+      downloadZipBtn.disabled = true;
+      downloadZipBtn.textContent = '打包壓縮中...';
+
+      const zip = new JSZip();
+
+      // 加入切割後的每張圖片 (320x320)
+      for (let i = 0; i < slicedCanvases.length; i++) {
+        const blob = await canvasToBlob(slicedCanvases[i]);
+        const fileName = `${String(i + 1).padStart(2, '0')}.png`;
+        zip.file(fileName, blob);
+      }
+
+      // 將第 1 張圖片產生 main.png (240x240)
+      const mainCanvas = resizeCanvasFit(slicedCanvases[0], 240, 240);
+      const mainBlob = await canvasToBlob(mainCanvas);
+      zip.file('main.png', mainBlob);
+
+      // 將第 1 張圖片產生 tab.png (96x74)
+      const tabCanvas = resizeCanvasFit(slicedCanvases[0], 96, 74);
+      const tabBlob = await canvasToBlob(tabCanvas);
+      zip.file('tab.png', tabBlob);
+
+      // 產生並觸發下載
+      const content = await zip.generateAsync({ type: 'blob' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(content);
+      link.download = 'LINE貼圖_高士弘裁切.zip';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+
+      downloadZipBtn.disabled = false;
+      downloadZipBtn.textContent = '下載 ZIP 壓縮檔';
+    });
+
+    // 下載所有圖片（非 ZIP，每張 320x320）
+    downloadAllBtn.addEventListener('click', () => {
+      if (slicedCanvases.length === 0) return;
+
+      slicedCanvases.forEach((canvas, idx) => {
+        setTimeout(() => {
+          const link = document.createElement('a');
+          link.href = canvas.toDataURL('image/png');
+          link.download = `${String(idx + 1).padStart(2, '0')}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }, idx * 250); // 間隔 250ms 避免瀏覽器阻擋連續下載
+      });
+    });
+  </script>
+</body>
+</html>
